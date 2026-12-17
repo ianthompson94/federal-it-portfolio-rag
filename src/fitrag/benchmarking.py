@@ -53,7 +53,7 @@ def _read(path):
             book = openpyxl.load_workbook(f, read_only=True)
             if book.sheetnames != SHEETS:
                 raise load.BadSnapshot(f"{path.name} has sheets {book.sheetnames}")
-            return [(s.title, n, row) for s in book
+            return [(s.title, n, (str(row[0]).zfill(3), *row[1:])) for s in book
                     for n, row in enumerate(s.iter_rows(min_row=2, values_only=True), 2) if row[0]]
     except BadZipFile as e:
         raise load.BadSnapshot(f"{path.name} is not a workbook") from e
