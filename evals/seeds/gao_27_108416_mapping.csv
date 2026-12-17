@@ -1,0 +1,37 @@
+uii,agency,gao_title,feed_title,feed_rating,feed_rating_date,gao_printed_cio_rating,gao_assessment,conflict,hand_checked
+005-000003415,Department of Agriculture,"Commercial Loans, Grants and Guarantees","RD-RD-Commercial Loans, Grants & Guarantees (CLGG)",3,2025-03-18,3,3,false,false
+005-000003546,Department of Agriculture,Geospatial Services,FPAC-FBC-1002 Geospatial Services,4,2025-03-12,4,4,false,false
+005-000003553,Department of Agriculture,Natural Resources and Management Information,FPAC-NRCS-1401 Natural Resources & Management Information,4,2025-03-12,4,4,false,false
+005-000003554,Department of Agriculture,Conservation Field Delivery Programs,FPAC-NRCS-1402 Conservation Field Delivery Programs,4,2025-03-10,4,4,false,false
+005-000003272,Department of Agriculture,Farm Programs,FPAC-FSA-125 Farm Programs,4,2025-03-06,4,4,false,false
+006-000805600,Department of Commerce,Trademarks Product Line,USPTO Trademarks Product Line,4,2025-03-26,4,3,false,false
+006-000000135,Department of Commerce,Census Data Ingest and Collection for the Enterprise,Census - Data Ingest and Collection for the Enterprise (DICE),3,2025-03-26,3,3,false,false
+006-000404100,Department of Commerce,2030 Decennial Census,Census - 2030 Decennial Census,3,2025-03-26,3,3,false,false
+006-000805500,Department of Commerce,Patents Product Line,USPTO Patents Product Line,3,2025-03-26,3,3,false,false
+006-000805700,Department of Commerce,Enterprise Business Product Line,USPTO Enterprise Business Product Line,3,2025-03-26,3,3,false,false
+018-000003134,Department of Education,Loan Servicing,Loan Servicing,3,2024-07-01,3,2,false,false
+009-000348476,Department of Health and Human Services,Quality Improvement Organizations Information Systems,CMS Quality Improvement Organizations (QIO) Information Systems,4,2024-03-21,4,5,false,false
+009-000001386,Department of Health and Human Services,Vaccine Tracking System,CDC NCIRD Vaccine Tracking System (VTrckS),4,2024-03-28,4,4,false,false
+009-000267389,Department of Health and Human Services,Federally Facilitated Exchange,CMS Federally Facilitated Exchange (FFE),3,2024-05-24,3,3,false,false
+009-000380398,Department of Health and Human Services,Quality Payment Program,CMS Quality Payment Program (QPP),4,2024-03-21,4,4,false,false
+009-000439257,Department of Health and Human Services,Unaccompanied Children,ACF Unaccompanied Children (UAC) (ORR),2,2024-04-11,2,2,false,false
+009-000316503,Department of Health and Human Services,Medicaid and Children's Health Insurance Program Business Information and Solutions,CMS MACBIS (Medicaid & CHIP Business Information and Solutions),4,2024-03-21,4,3,false,false
+009-000452168,Department of Health and Human Services,Modernization Health IT System & Support,IHS Modernization Health IT System & Support (mHITSS),4,2024-04-02,4,3,false,false
+009-000457783,Department of Health and Human Services,End Stage Renal Disease Quality Reporting System,CMS EQRS (ESRD Quality Reporting System),4,2024-03-21,4,3,false,false
+009-000462734,Department of Health and Human Services,Hospital Quality Reporting 2.0,CMS Hospital Quality Reporting (HQR) 2.0,3,2021-10-01,4,2,true,false
+024-000005289,Department of Homeland Security,Integrated Surveillance Towers,CBP - Integrated Surveillance Towers (IST),3,2024-12-16,3,3,false,false
+024-000009635,Department of Homeland Security,Cyber Analytic and Data System,CISA - Cyber Analytic and Data System (CADS),3,2025-01-15,3,3,false,false
+024-000001037,Department of Homeland Security,Federal Emergency Management Agency Financial Systems Modernization,DHS - Financial Systems Modernization - FEMA,3,2024-11-04,3,2,false,false
+024-000005713,Department of Homeland Security,CheckPoint Property Screening System,TSA - CheckPoint Property Screening System (CPSS),4,2023-11-15,4,3,false,false
+014-000000032,Department of State,Consular Systems Modernization,Consular Systems Modernization,3,2025-02-14,3,3,false,false
+015-000200469,Department of the Treasury,Digital Services,Digital Services,4,2025-04-29,4,4,false,false
+015-000200465,Department of the Treasury,Tax Account Management,Tax Account Management,5,2025-04-25,5,3,false,false
+015-000200466,Department of the Treasury,Case Management,Case Management,4,2025-04-24,4,1,false,false
+015-000200470,Department of the Treasury,Filing and Intake,Filing and Intake,4,2025-04-21,4,3,false,false
+029-555555302,Department of Veterans Affairs,Health Management Platform,Health Management Platform,4,2025-04-15,4,1,false,false
+029-666666400,Department of Veterans Affairs,Benefits Appeals,Benefits Appeals,5,2025-04-15,5,3,false,false
+029-666666401,Department of Veterans Affairs,Benefits Payment,Benefits Payment,5,2025-04-15,5,2,false,false
+029-666666402,Department of Veterans Affairs,Veterans Benefits Management,Veterans Benefits Management,5,2025-04-15,5,3,false,false
+029-666666404,Department of Veterans Affairs,Customer Relationship Management,Customer Relationship Management,4,2025-04-15,4,3,false,false
+029-888888601,Department of Veterans Affairs,Enterprise Data Services,Enterprise Data Services,5,2025-04-15,5,3,false,false
+023-000000059,General Services Administration,Login.gov,Login.gov,3,2024-01-31,3,1,false,false

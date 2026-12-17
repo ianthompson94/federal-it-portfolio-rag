@@ -1,0 +1,33 @@
+#!/bin/sh
+# Blocks a push on a possible secret, a ruff problem or a failing test.
+# Install once per checkout: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+refs=$(cat)
+zero=0000000000000000000000000000000000000000
+if [ -n "$refs" ] && ! printf '%s\n' "$refs" | awk -v z="$zero" '$2 != z {found=1} END {exit !found}'; then
+    echo "pre-push: only deleting refs; skipping checks."; exit 0
+fi
+chars=$(LC_ALL=C.UTF-8 wc -m < docs/STATUS.md | tr -d ' ')
+if [ "$chars" -gt 10000 ]; then
+    echo "pre-push: docs/STATUS.md is over 10,000 characters. Push blocked." >&2; exit 1
+fi
+if [ ! -x .venv/bin/python ] || [ ! -x .venv/bin/ruff ]; then
+    echo "pre-push: venv missing; run uv sync. Push blocked." >&2; exit 1
+fi
+if command -v gitleaks >/dev/null 2>&1; then
+    printf '%s\n' "$refs" | {
+        while read -r _lref lsha _rref rsha; do
+            [ -n "$lsha" ] && [ "$lsha" != "$zero" ] || continue
+            if [ "$rsha" != "$zero" ] && git cat-file -e "$rsha^{commit}" 2>/dev/null; then
+                range="$rsha..$lsha"
+            else
+                range="$lsha --not --remotes"
+            fi
+            gitleaks git --no-banner --redact --log-level=warn --log-opts="$range" . || exit 1
+        done
+    } || { echo "pre-push: gitleaks found a possible secret. Push blocked." >&2; exit 1; }
+else
+    echo "pre-push: gitleaks not installed; secret scan SKIPPED (CI still runs it)." >&2
+fi
+.venv/bin/ruff check . || { echo "pre-push: ruff failed. Push blocked." >&2; exit 1; }
+.venv/bin/python -m pytest -q || { echo "pre-push: tests failed. Push blocked." >&2; exit 1; }
