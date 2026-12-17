@@ -25,7 +25,7 @@ SITE = "https://www.itdashboard.gov"
 GROUPINGS = ("agency_size", "agency_business_function")
 COMPARE = ("009", "006")
 SHEETS = ["Cost Pools", "IT Towers", "DME and O&M", "Investment Type"]
-KEY = ("grouping", "peer_group_code", "agency_code", "category_type", "category")
+KEY = ("peer_grouping", "peer_group_code", "agency_code", "category_type", "category")
 
 
 def parse_subgroups(page):
@@ -93,7 +93,7 @@ def run(folder, client, bucket):
     folder = Path(folder)
     groups = save(folder)
     load.upload(folder, bucket, f"benchmarking/{folder.name}")
-    rows = [{"grouping": grouping, "peer_group_code": code, "peer_group": name} | row
+    rows = [{"peer_grouping": grouping, "peer_group_code": code, "peer_group": name} | row
             | {"_source_uri": f"gs://{bucket.name}/benchmarking/{folder.name}/{paths[0].name}",
                "_source_sha256": entry["sha256"], "_downloaded_at": entry["downloaded_at_utc"]}
             for grouping, code, name, paths, entry in groups for row in peer_rows(*paths)]

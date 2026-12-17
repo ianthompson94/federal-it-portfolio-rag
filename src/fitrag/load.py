@@ -36,6 +36,14 @@ LINEAGE = {
     "_source_row": "INT64", "_downloaded_at": "TIMESTAMP", "_record_key": "STRING",
     "_row_hash": "STRING",
 }
+# BigQuery's reserved words: as column names they would need quoting in every query.
+RESERVED = set("""all and any array as asc assert_rows_modified at between by case cast collate
+contains create cross cube current default define desc distinct else end enum escape except exclude
+exists extract false fetch following for from full group grouping groups hash having if ignore in
+inner intersect interval into is join lateral left like limit lookup merge natural new no not null
+nulls of on or order outer over partition preceding proto qualify range recursive respect right
+rollup rows select set some struct tablesample then to treat true unbounded union unnest using when
+where window with within""".split())
 # Rows counted from a whole file have no single source row number.
 REQUIRED = LINEAGE.keys() - {"_source_row"}
 # The column that says how recent a row is, in order of preference.
@@ -139,6 +147,8 @@ def load_rows(client, table, rows, key, snapshot):
 
 def load_table(client, table, columns, rows_file, snapshot, expected):
     """Replace one snapshot's partition of a raw table, then rebuild its history."""
+    if clash := RESERVED & set(columns):
+        raise BadSnapshot(f"{table}: {clash} are reserved words in BigQuery")
     config = bigquery.LoadJobConfig(
         source_format="NEWLINE_DELIMITED_JSON",
         write_disposition="WRITE_TRUNCATE",
