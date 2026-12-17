@@ -253,3 +253,8 @@ def test_freshness_covers_every_raw_table_whichever_source_loaded_last():
     load.refresh_freshness(client)
     sql = client.queries[-1][0]
     assert all(t in sql for t in cols) and "max(month)" in sql and "max(updated_time)" in sql
+
+
+def test_column_named_with_a_reserved_sql_word_is_refused():
+    with pytest.raises(load.BadSnapshot):
+        load.load_rows(FakeBigQuery(), "t", [derived(grouping="x")], ("month",), D1)
