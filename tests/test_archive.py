@@ -1,4 +1,5 @@
 import csv
+import os
 
 import pytest
 
@@ -70,3 +71,34 @@ def test_existing_archive_is_never_overwritten(tmp_path):
     (tmp_path / "MANIFEST.csv").write_text("x")
     with pytest.raises(FileExistsError):
         archive.run(tmp_path)
+
+
+def test_json_records_are_found_inside_the_datafeed_wrapper(tmp_path):
+    f = tmp_path / "x.json"
+    f.write_text('{"DataFeed": {"rawData": [{"a": 1}, {"a": 2}]}}')
+    assert archive.count_records(f, "JSON") == 2
+
+
+def test_feeds_in_a_domain_the_site_switched_off_are_marked_not_offered():
+    html = FORM.replace("</select>", '<option value="it_portfolio">IT</option></select>', 1)
+    assert archive.parse_form(html).domains == ["it_portfolio"]
+
+
+def test_recheck_accepts_a_complete_download_and_keeps_its_original_time(tmp_path):
+    (tmp_path / "projects.csv").write_text("a\n1\n")
+    partial = tmp_path / "projects.json.partial"
+    partial.write_text('{"DataFeed": {"rawData": [{"a": 1}]}}')
+    os.utime(partial, (1_700_000_000, 1_700_000_000))
+    ok = archive.describe(tmp_path / "projects.csv", "it_portfolio", "projects", "CSV", 1)
+    failed = {"domain": "it_portfolio", "feed": "projects", "format": "JSON",
+              "status": "failed", "error": "x"}
+    archive.write_manifest(tmp_path, [ok, failed])
+    entries = archive.recheck(tmp_path)
+    assert [e["status"] for e in entries] == ["ok", "ok"]
+    assert entries[1]["downloaded_at_utc"] == "2023-11-14T22:13:20+00:00"
+    assert (tmp_path / "projects.json").exists() and not partial.exists()
+
+
+def test_csv_and_json_with_different_counts_are_reported():
+    entries = [{"feed": "p", "status": "ok", "records": 1}, {"feed": "p", "status": "ok", "records": 2}]
+    assert archive.count_mismatches(entries) == ["p"]
