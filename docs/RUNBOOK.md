@@ -24,6 +24,18 @@ terraform apply "$TFDATA/plan.tfplan"
 
 On a brand-new project, an apply can fail because Google's service accounts and permissions take a few minutes to appear. Wait, plan again and apply again.
 
+## Archive and load the IT Dashboard feeds
+
+```bash
+uv run python -m fitrag.archive data/raw/itdashboard/$(date -u +%F)
+```
+
+```bash
+GCP_PROJECT_ID=your-project uv run python -m fitrag.load data/raw/itdashboard/YYYY-MM-DD
+```
+
+A load copies the files to the raw bucket, replaces that snapshot's partition in each `raw` table, and rebuilds the `history` tables and the `ops.source_freshness` view. Running it twice gives the same result. It stops if a file changed since it was archived or a row count is off.
+
 ## Billing was cut off
 
 The `billing-cutoff` function unlinks billing when the month's actual spend reaches the budget. Every service in the project stops, and Google may delete some resources if billing stays off.

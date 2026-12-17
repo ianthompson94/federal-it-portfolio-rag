@@ -12,7 +12,8 @@ question ─> router ───────────────────�
 ```
 
 - **Store:** BigQuery is the only database: tables, document chunks and embeddings. All infrastructure is Terraform, in its own GCP project.
-- **History:** every source loads as dated snapshots with SCD2-style history (each row records when it was valid). Every row traces to its source file.
+- **Datasets:** `raw` keeps every row of every snapshot as text, with the source file, row number, checksum and download time. `history` has one row per version of a record (`valid_from`, `valid_to`, `is_current`), rebuilt from `raw`. `ops` reports freshness per source.
+- **Identity:** four feeds have a unique id per row (`KEYS` in `src/fitrag/load.py`), so a change closes one version and opens the next. In the others a row is identified by its content, so an edit shows as one row ending and another starting. Exact duplicates are kept.
 - **Search:** keyword ranking (BM25 in SQL) and vector search run separately and are merged with our own Reciprocal Rank Fusion. See [ADR 0001](adr/0001-ga-only-own-hybrid-search.md).
 - **Answers:** see [ADR 0003](adr/0003-evidence-and-conflicts.md).
 - **Models:** Gemini, plus Gemma as the open model for ablations.
