@@ -1,6 +1,7 @@
 """Save a raw, dated copy of every IT Dashboard data feed (CSV and JSON).
 
     uv run python -m fitrag.archive data/raw/itdashboard/YYYY-MM-DD
+    uv run python -m fitrag.archive --recheck data/raw/itdashboard/YYYY-MM-DD
 """
 
 import csv
@@ -31,6 +32,7 @@ class BadDownload(Exception):
 class Form(NamedTuple):
     build_id: str
     feeds: list[tuple[str, str]]
+    domains: list[str]
 
 
 class _FormParser(HTMLParser):
@@ -39,11 +41,15 @@ class _FormParser(HTMLParser):
         self.select = None
         self.build_id = ""
         self.feeds = []
+        self.domains = []
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "select":
             self.select = a.get("name")
+        elif tag == "option" and self.select == "domain" and a.get("value"):
+            if a["value"] not in self.domains:
+                self.domains.append(a["value"])
         elif tag == "option" and self.select in FEED_SELECTS and a.get("value"):
             self.feeds.append((self.select, a["value"]))
         elif tag == "input" and a.get("name") == "form_build_id":
@@ -59,7 +65,7 @@ def parse_form(html):
     parser.feed(html)
     if not parser.feeds or not parser.build_id:
         raise BadDownload("no feeds found on the data feeds page")
-    return Form(parser.build_id, parser.feeds)
+    return Form(parser.build_id, parser.feeds, parser.domains)
 
 
 def count_records(path, kind):
@@ -73,8 +79,8 @@ def count_records(path, kind):
             data = json.loads(path.read_text(encoding="utf-8-sig"))
         except ValueError as e:
             raise BadDownload(f"incomplete JSON: {e}") from e
-        if isinstance(data, dict):
-            data = next((v for v in data.values() if isinstance(v, list)), None)
+        while isinstance(data, dict):
+            data = next((v for v in data.values() if isinstance(v, (dict, list))), None)
         if not isinstance(data, list):
             raise BadDownload("JSON has no list of records")
         return len(data)
@@ -97,7 +103,8 @@ def describe(path, domain, feed, kind, records):
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     return {
         "domain": domain, "feed": feed, "format": kind, "status": "ok", "file": path.name,
-        "downloaded_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "downloaded_at_utc": datetime.fromtimestamp(
+            path.stat().st_mtime, timezone.utc).isoformat(timespec="seconds"),
         "records": records, "bytes": path.stat().st_size, "sha256": digest, "error": "",
     }
 
@@ -107,6 +114,46 @@ def write_manifest(folder, entries):
         writer = csv.DictWriter(f, FIELDS, restval="", lineterminator="\n")
         writer.writeheader()
         writer.writerows(entries)
+
+
+def not_offered(domain, feed, kind):
+    return {"domain": domain, "feed": feed, "format": kind, "status": "not offered",
+            "error": "listed on the page, but the site does not accept requests for it"}
+
+
+def count_mismatches(entries):
+    """Feeds whose CSV and JSON hold different numbers of records."""
+    counts = {}
+    for e in entries:
+        if e["status"] == "ok":
+            counts.setdefault(e["feed"], set()).add(int(e["records"]))
+    return [feed for feed, seen in counts.items() if len(seen) > 1]
+
+
+def recheck(folder):
+    """Check an archive again, accepting downloads an earlier version wrongly rejected."""
+    folder = Path(folder)
+    with (folder / "MANIFEST.csv").open(encoding="utf-8", newline="") as f:
+        entries = list(csv.DictReader(f))
+    for i, e in enumerate(entries):
+        path = folder / f"{e['feed']}.{e['format'].lower()}"
+        partial = path.with_name(path.name + ".partial")
+        if e["status"] == "ok":
+            records = count_records(path, e["format"])
+            with path.open("rb") as f:
+                digest = hashlib.file_digest(f, "sha256").hexdigest()
+            if digest != e["sha256"] or records != int(e["records"]):
+                raise BadDownload(f"{path.name} changed since it was archived")
+        elif e["status"] == "failed" and partial.exists():
+            try:
+                records = count_records(partial, e["format"])
+            except BadDownload as err:
+                e["error"] = f"BadDownload: {err}"
+                continue
+            partial.rename(path)
+            entries[i] = describe(path, e["domain"], e["feed"], e["format"], records)
+    write_manifest(folder, entries)
+    return entries
 
 
 def _get(data=None):
@@ -134,6 +181,10 @@ def run(folder, attempts=3):
     entries = []
     for domain, feed in form.feeds:
         for kind in ("CSV", "JSON"):
+            if domain not in form.domains:
+                entries.append(not_offered(domain, feed, kind))
+                write_manifest(folder, entries)
+                continue
             path = folder / f"{feed}.{kind.lower()}"
             partial = path.with_name(path.name + ".partial")
             for attempt in range(1, attempts + 1):
@@ -156,5 +207,7 @@ def run(folder, attempts=3):
 
 
 if __name__ == "__main__":
-    results = run(sys.argv[1])
-    sys.exit(any(e["status"] != "ok" for e in results))
+    results = recheck(sys.argv[2]) if sys.argv[1] == "--recheck" else run(sys.argv[1])
+    mismatched = count_mismatches(results)
+    print("count mismatches:", mismatched or "none")
+    sys.exit(bool(mismatched) or any(e["status"] == "failed" for e in results))
