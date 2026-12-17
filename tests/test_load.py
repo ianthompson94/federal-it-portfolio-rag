@@ -155,6 +155,9 @@ class FakeBigQuery:
     def result(self):
         return self
 
+    def list_tables(self, dataset):
+        return []
+
 
 class FakeBucket:
     name = "b"
@@ -213,3 +216,40 @@ def test_freshness_reports_newest_record_and_download_per_feed(tmp_path):
     rows = con.execute(sql + " order by source").fetchall()
     assert [(r[0], r[3]) for r in rows] == [
         ("itdashboard_budget", None), ("itdashboard_projects", dt.date(2025, 4, 25))]
+
+
+def derived(**kw):
+    return {"month": "2024-10-31", "agency_code": "HE", "it_employees": "2", "_source_uri": "gs://b/x",
+            "_source_sha256": "s", "_downloaded_at": "2026-01-01T00:00:00+00:00"} | kw
+
+
+def test_counted_rows_trace_to_their_file_and_load_once(tmp_path):
+    client = FakeBigQuery()
+    for _ in range(2):
+        load.load_rows(client, "opm_it_headcount", [derived(), derived(agency_code="VA")],
+                       ("month", "agency_code"), D1)
+    assert client.partitions == {"p.raw.opm_it_headcount$20260101": 2}
+
+
+def test_counted_rows_with_a_repeated_key_are_refused():
+    with pytest.raises(load.BadSnapshot):
+        load.load_rows(FakeBigQuery(), "t", [derived(), derived()], ("month", "agency_code"), D1)
+
+
+def test_revised_count_makes_a_new_version_but_a_new_file_alone_does_not(tmp_path):
+    a = load.stamp(derived(), ("month", "agency_code"), D1)
+    b = load.stamp(derived(_source_uri="gs://b/y", _source_sha256="t"), ("month", "agency_code"), D2)
+    c = load.stamp(derived(it_employees="3"), ("month", "agency_code"), D2)
+    assert a["_record_key"] == b["_record_key"] == c["_record_key"] == "2024-10-31|HE"
+    assert a["_row_hash"] == b["_row_hash"] != c["_row_hash"]
+
+
+def test_freshness_covers_every_raw_table_whichever_source_loaded_last():
+    from types import SimpleNamespace as N
+    client = FakeBigQuery()
+    cols = {"itdashboard_projects": ["updated_time"], "opm_it_headcount": ["month"], "itdashboard_budget": ["x"]}
+    client.list_tables = lambda ds: [N(table_id=t) for t in cols]
+    client.get_table = lambda t: N(schema=[N(name=c) for c in cols[t.split(".")[-1]]])
+    load.refresh_freshness(client)
+    sql = client.queries[-1][0]
+    assert all(t in sql for t in cols) and "max(month)" in sql and "max(updated_time)" in sql

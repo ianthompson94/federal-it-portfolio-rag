@@ -11,11 +11,15 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "duckdb>=2.0.1",
+    { include-group = "ingest" },
     "functions-framework>=3.10.3",
     "google-cloud-billing>=1.21.0",
     "pytest>=8",
     "ruff>=0.8",
+]
+ingest = [
+    "duckdb>=2.0.1",
+    "openpyxl>=3.1.5",
 ]
 
 [build-system]
