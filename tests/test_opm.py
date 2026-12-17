@@ -42,3 +42,14 @@ def test_file_for_the_wrong_month_is_rejected(tmp_path):
 def test_no_individual_employee_columns_are_kept(tmp_path):
     rows = opm.headcount(parquet(tmp_path / "a.parquet"), "202410")
     assert not {"age_bracket", "annualized_adjusted_basic_pay"} & set(rows[0])
+
+
+def test_agency_listed_under_two_departments_keeps_both_rows(tmp_path):
+    f = tmp_path / "a.parquet"
+    duckdb.execute(f"""copy (select * from (values
+        ('HU', 'HUD', 'HU', 'HUD', '2210', '1', '202410'),
+        ('No Data Reported', 'NO DATA REPORTED', 'HU', 'HUD', '2210', '1', '202410'))
+        t(department_code, department, agency_code, agency, occupational_series_code, count,
+          snapshot_yyyymm)) to '{f}' (format parquet)""")
+    rows = [load.stamp(r, opm.KEY, "2026-01-01") for r in opm.headcount(f, "202410")]
+    assert len({r["_record_key"] for r in rows}) == 2
