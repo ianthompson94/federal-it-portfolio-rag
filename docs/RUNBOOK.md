@@ -34,6 +34,16 @@ uv run python -m fitrag.archive data/raw/itdashboard/$(date -u +%F)
 GCP_PROJECT_ID=your-project uv run python -m fitrag.load data/raw/itdashboard/YYYY-MM-DD
 ```
 
+Workforce counts and benchmarking download and load in one step each:
+
+```bash
+GCP_PROJECT_ID=your-project uv run python -m fitrag.opm data/raw/opm $(date -u +%F)
+```
+
+```bash
+GCP_PROJECT_ID=your-project uv run python -m fitrag.benchmarking data/raw/benchmarking/$(date -u +%F)
+```
+
 A load copies the files to the raw bucket, replaces that snapshot's partition in each `raw` table, and rebuilds the `history` tables and the `ops.source_freshness` view. Running it twice gives the same result. It stops if a file changed since it was archived or a row count is off.
 
 ## Billing was cut off
