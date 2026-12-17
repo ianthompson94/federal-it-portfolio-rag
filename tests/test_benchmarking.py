@@ -48,3 +48,9 @@ def test_error_text_instead_of_a_workbook_is_rejected(tmp_path):
     f.write_text("No data")
     with pytest.raises(load.BadSnapshot):
         benchmarking.peer_rows(f, f)
+
+
+def test_agency_codes_are_three_digit_text_even_when_excel_stores_numbers(tmp_path):
+    a = workbook(tmp_path / "a.xlsx", 184, 5)
+    b = workbook(tmp_path / "b.xlsx", "184", "005")
+    assert {r["agency_code"] for r in benchmarking.peer_rows(a, b)} == {"184", "005"}
