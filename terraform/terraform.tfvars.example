@@ -1,0 +1,4 @@
+# Copy to data/terraform/terraform.tfvars (gitignored) and fill in. Never commit the real file.
+project_id      = ""
+org_id          = ""
+billing_account = ""

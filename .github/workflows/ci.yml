@@ -19,6 +19,20 @@ jobs:
       - run: .venv/bin/ruff check .
       - run: .venv/bin/python -m pytest -q
 
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.8"
+      - run: terraform fmt -check -recursive
+        working-directory: terraform
+      - run: terraform init -backend=false -input=false
+        working-directory: terraform
+      - run: terraform validate
+        working-directory: terraform
+
   security:
     runs-on: ubuntu-latest
     env:
@@ -38,3 +52,4 @@ jobs:
         run: |
           uv export --frozen --no-emit-project --no-hashes --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
           uvx "pip-audit==${PIP_AUDIT_VERSION}" --no-deps --disable-pip --progress-spinner off -r "$RUNNER_TEMP/requirements.txt"
+          uvx "pip-audit==${PIP_AUDIT_VERSION}" --no-deps --disable-pip --progress-spinner off -r terraform/functions/billing_cutoff/requirements.txt
