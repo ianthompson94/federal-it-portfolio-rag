@@ -19,7 +19,7 @@ from fitrag import archive, load
 
 API = "https://data.opm.gov/api/v1/files/employment"
 FIRST_MONTH = "202410"  # start of FY2025, the year of the GAO comparison
-KEY = ("month", "agency_code")
+KEY = ("month", "department_code", "agency_code")
 
 
 def wanted(listing):
@@ -35,7 +35,7 @@ def headcount(path, yyyymm):
             coalesce(sum(cast(count as int)) filter (occupational_series_code = '*'
                 or occupational_series_code is null), 0),
             min(snapshot_yyyymm), max(snapshot_yyyymm)
-        from read_parquet(?) group by all order by agency_code""", [str(path)]).fetchall()
+        from read_parquet(?) group by all order by agency_code, department_code""", [str(path)]).fetchall()
     if not rows or any(r[7:] != (yyyymm, yyyymm) for r in rows):
         raise load.BadSnapshot(f"{path.name} is empty or not for {yyyymm}")
     year, month = int(yyyymm[:4]), int(yyyymm[4:])
