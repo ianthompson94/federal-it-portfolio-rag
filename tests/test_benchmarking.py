@@ -33,7 +33,7 @@ def test_agency_added_only_for_comparison_is_not_listed_as_a_peer(tmp_path):
     assert {r["agency_code"] for r in rows} == {"024"}
     assert rows[0] == {
         "agency_code": "024", "agency_name": "Dept 024", "category_type": "Cost Pools",
-        "category": "Telecom", "agency_percent": "100.0", "government_wide_percent": "5.09",
+        "category": "Telecom", "agency_percent": "100", "government_wide_percent": "5.09",
         "peer_group_percent": "5.52", "updated_time": "2024-09-11", "_source_row": 2}
 
 

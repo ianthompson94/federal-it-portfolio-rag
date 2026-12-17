@@ -156,6 +156,16 @@ def recheck(folder):
     return entries
 
 
+def fetch(url, path):
+    """Download to a partial file first, so a broken download never looks complete."""
+    partial = path.with_name(path.name + ".partial")
+    with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=600) as response:
+        with partial.open("wb") as out:
+            while chunk := response.read(1 << 20):
+                out.write(chunk)
+    return partial
+
+
 def _get(data=None):
     return urlopen(Request(URL, data=data, headers={"User-Agent": "Mozilla/5.0"}), timeout=600)
 

@@ -1,4 +1,4 @@
-"""Load an archived IT Dashboard snapshot into BigQuery.
+"""Load archived snapshots into BigQuery. Run directly, this loads the IT Dashboard feeds.
 
     uv run python -m fitrag.load data/raw/itdashboard/YYYY-MM-DD
 
@@ -36,6 +36,10 @@ LINEAGE = {
     "_source_row": "INT64", "_downloaded_at": "TIMESTAMP", "_record_key": "STRING",
     "_row_hash": "STRING",
 }
+# Rows counted from a whole file have no single source row number.
+REQUIRED = LINEAGE.keys() - {"_source_row"}
+# The column that says how recent a row is, in order of preference.
+DATE_COLUMNS = ("updated_time", "month")
 SQL = Path(__file__).parents[2] / "sql"
 
 
@@ -70,6 +74,10 @@ def _digest(path, algorithm):
         return hashlib.file_digest(f, algorithm)
 
 
+def _row_hash(data):
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
 def md5_base64(path):
     return base64.b64encode(_digest(path, "md5").digest()).decode()
 
@@ -88,7 +96,7 @@ def convert(folder, entry, bucket_uri, out):
             raise BadSnapshot(f"{path.name} has columns that clash after renaming")
         for n, row in enumerate(reader, 1):
             data = {columns[c]: v for c, v in row.items() if v != ""}
-            row_hash = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+            row_hash = _row_hash(data)
             identity = row[key] if key else row_hash
             seen[identity] += 1
             if key and (not identity or seen[identity] > 1):
@@ -106,10 +114,55 @@ def convert(folder, entry, bucket_uri, out):
     return list(columns.values())
 
 
-def upload(folder, bucket):
-    """Copy the archive to the bucket. Existing files must be identical."""
-    for path in sorted(folder.iterdir()):
-        name = f"itdashboard/{folder.name}/{path.name}"
+def stamp(row, key, snapshot):
+    """Add the snapshot, key and content hash to one row that already names its source file."""
+    data = {c: v for c, v in row.items() if not c.startswith("_") and v not in (None, "")}
+    return data | {c: v for c, v in row.items() if c.startswith("_")} | {
+        "_snapshot_date": snapshot,
+        "_record_key": "|".join(row[k] for k in key),
+        "_row_hash": _row_hash(data),
+    }
+
+
+def load_rows(client, table, rows, key, snapshot):
+    """Load rows worked out from source files, such as counts, identified by `key`."""
+    stamped = [stamp(row, key, snapshot) for row in rows]
+    if not stamped or len({r["_record_key"] for r in stamped}) != len(stamped):
+        raise BadSnapshot(f"{table}: no rows, or a repeated {'|'.join(key)}")
+    columns = [c for c in rows[0] if not c.startswith("_")]
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "rows.json.gz"
+        with gzip.open(out, "wt", encoding="utf-8") as g:
+            g.writelines(json.dumps(r) + "\n" for r in stamped)
+        load_table(client, table, columns, out, snapshot, len(stamped))
+
+
+def load_table(client, table, columns, rows_file, snapshot, expected):
+    """Replace one snapshot's partition of a raw table, then rebuild its history."""
+    config = bigquery.LoadJobConfig(
+        source_format="NEWLINE_DELIMITED_JSON",
+        write_disposition="WRITE_TRUNCATE",
+        schema_update_options=["ALLOW_FIELD_ADDITION"],
+        time_partitioning=bigquery.TimePartitioning(field="_snapshot_date"),
+        schema=[bigquery.SchemaField(c, "STRING") for c in columns]
+        + [bigquery.SchemaField(c, t, mode="REQUIRED" if c in REQUIRED else "NULLABLE")
+           for c, t in LINEAGE.items()],
+    )
+    with rows_file.open("rb") as f:
+        job = client.load_table_from_file(
+            f, f"{client.project}.raw.{table}${snapshot.replace('-', '')}", job_config=config)
+        job.result()
+    if job.output_rows != expected:
+        raise BadSnapshot(f"{table}: loaded {job.output_rows} of {expected} rows")
+    bq.run_rebuild(client, f"create or replace table `{client.project}.history.{table}` as\n"
+                           f"{history_sql(f'`{client.project}.raw.{table}`')}").result()
+    print(table, job.output_rows, "rows loaded", flush=True)
+
+
+def upload(folder, bucket, prefix):
+    """Copy a folder's files to the bucket. Existing files must be identical."""
+    for path in sorted(p for p in folder.iterdir() if p.is_file()):
+        name = f"{prefix}/{path.name}"
         blob = bucket.blob(name)
         if not blob.exists():
             blob.upload_from_filename(str(path), if_generation_match=0)
@@ -133,42 +186,36 @@ def freshness_sql(tables):
     )
 
 
+def refresh_freshness(client):
+    """Point ops.source_freshness at every raw table that exists."""
+    tables = {}
+    for item in client.list_tables(f"{client.project}.raw"):
+        name = f"{client.project}.raw.{item.table_id}"
+        columns = {f.name for f in client.get_table(name).schema}
+        tables[f"`{name}`"] = next((c for c in DATE_COLUMNS if c in columns), None)
+    if tables:
+        bq.run_query(client, f"create or replace view `{client.project}.ops.source_freshness` as\n"
+                             f"{freshness_sql(tables)}").result()
+
+
 def load_itdashboard(folder, client, bucket):
     folder = Path(folder)
     feeds = manifest(folder)
-    upload(folder, bucket)
-    freshness = {}
+    upload(folder, bucket, f"itdashboard/{folder.name}")
     for feed, entry in feeds.items():
-        table = f"itdashboard_{feed}"
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "rows.json.gz"
             columns = convert(folder, entry, f"gs://{bucket.name}", out)
-            config = bigquery.LoadJobConfig(
-                source_format="NEWLINE_DELIMITED_JSON",
-                write_disposition="WRITE_TRUNCATE",
-                schema_update_options=["ALLOW_FIELD_ADDITION"],
-                time_partitioning=bigquery.TimePartitioning(field="_snapshot_date"),
-                schema=[bigquery.SchemaField(c, "STRING") for c in columns]
-                + [bigquery.SchemaField(c, t, mode="REQUIRED") for c, t in LINEAGE.items()],
-            )
-            target = f"{client.project}.raw.{table}${folder.name.replace('-', '')}"
-            with out.open("rb") as f:
-                job = client.load_table_from_file(f, target, job_config=config)
-                job.result()
-        if job.output_rows != int(entry["records"]):
-            raise BadSnapshot(f"{feed}: loaded {job.output_rows} of {entry['records']} rows")
-        raw = f"`{client.project}.raw.{table}`"
-        bq.run_rebuild(client, f"create or replace table `{client.project}.history.{table}` as\n"
-                               f"{history_sql(raw)}").result()
-        freshness[raw] = "updated_time" if "updated_time" in columns else None
-        print(feed, job.output_rows, "rows loaded", flush=True)
-    bq.run_query(client, f"create or replace view `{client.project}.ops.source_freshness` as\n"
-                         f"{freshness_sql(freshness)}").result()
+            load_table(client, f"itdashboard_{feed}", columns, out, folder.name, int(entry["records"]))
+    refresh_freshness(client)
 
 
-if __name__ == "__main__":
+def connect():
     from google.cloud import storage
 
     project = os.environ["GCP_PROJECT_ID"]
-    load_itdashboard(sys.argv[1], bq.make_client(project),
-                     storage.Client(project).bucket(f"{project}-raw"))
+    return bq.make_client(project), storage.Client(project).bucket(f"{project}-raw")
+
+
+if __name__ == "__main__":
+    load_itdashboard(sys.argv[1], *connect())
