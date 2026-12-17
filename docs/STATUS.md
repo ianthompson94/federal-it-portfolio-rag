@@ -8,7 +8,7 @@
 
 **Known issues**
 - The ratings feed's newest rating was 2026-06-23 when checked on 2026-12-16. It may have stopped updating, so snapshots may show little change.
-- The mapping seed is not hand-checked yet, and its GAO values came from a third-party copy of the report. #2 checks them against GAO's official PDF.
+- The mapping seed is not hand-checked yet. An automated check matched all 36 rows to Table 18 of GAO's official PDF; #2 does the hand check.
 - GAO PDFs need a manual download: its site refused automated requests.
 - None of the 9 HHS investments had an FY2025 rating on file by April 30, 2025; GAO used the same older ratings. One of them conflicts with the feed (ADR 0003).
 
