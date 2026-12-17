@@ -6,10 +6,12 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "google-cloud-bigquery>=3.47.2",
+    "google-cloud-storage>=3.18.2",
 ]
 
 [dependency-groups]
 dev = [
+    "duckdb>=2.0.1",
     "functions-framework>=3.10.3",
     "google-cloud-billing>=1.21.0",
     "pytest>=8",
